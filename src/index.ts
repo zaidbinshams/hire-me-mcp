@@ -1,7 +1,21 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
-import { createServer } from './server.js'
+import { loadConfig } from './config.js'
+import { ApiClient } from './lib/api-client.js'
+import { logger } from './lib/logger.js'
+import { PendingCalls } from './lib/pending-calls.js'
+import { createServer, type ServerDeps } from './server.js'
 
-const handle = serveStdio(createServer)
+const config = loadConfig()
+
+// Created once, outside the server, because the SDK may build more than one server per process.
+const deps: ServerDeps = {
+  reviewClient: new ApiClient({ appName: 'Delete Your GitHub', baseUrl: config.GITHUB_REVIEW_URL, logger }),
+  pendingReviews: new PendingCalls(),
+  reviewSiteUrl: config.GITHUB_REVIEW_URL,
+  logger,
+}
+
+const handle = serveStdio(() => createServer(deps))
 
 // stdout carries the MCP messages, so anything meant for people must go to stderr.
 // One console.log here would break the connection.

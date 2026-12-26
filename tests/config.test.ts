@@ -1,0 +1,14 @@
+import { expect, test } from 'vitest'
+import { parseConfig } from '../src/config.js'
+
+test('uses the live app when nothing is set', () => {
+  expect(parseConfig({}).GITHUB_REVIEW_URL).toBe('https://deleteyourgithub.pages.dev')
+  expect(parseConfig({ GITHUB_REVIEW_URL: '' }).GITHUB_REVIEW_URL).toBe('https://deleteyourgithub.pages.dev')
+})
+
+test('names a wrong setting without showing its value', () => {
+  const parse = () => parseConfig({ GITHUB_REVIEW_URL: 'my-secret' })
+
+  expect(parse).toThrow(/GITHUB_REVIEW_URL/)
+  expect(parse).not.toThrow(/my-secret/)
+})

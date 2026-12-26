@@ -5,6 +5,7 @@ export type AppErrorKind =
   | 'waking_up' // the free server is still starting
   | 'unreachable' // no usable answer from the app
   | 'timeout' // the app took the request but did not finish in time
+  | 'still_working' // the work goes on, and the same call will collect the result
   | 'rate_limited' // too many requests
   | 'rejected' // the app refused the request (other 4xx answers)
   | 'app_error' // the app failed or a service it needs is unavailable (5xx answers)
