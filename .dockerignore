@@ -1,0 +1,7 @@
+# Only these go into the image. Everything else stays out, above all .env.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.build.json
+!src

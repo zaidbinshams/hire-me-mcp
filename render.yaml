@@ -1,0 +1,17 @@
+# Tells Render how to run the hosted version. See docs/deploy.md.
+services:
+  - type: web
+    name: hire-me-mcp
+    runtime: docker
+    plan: free
+    # Not Frankfurt: Delete Your GitHub refuses calls from the EEA, Switzerland and the UK.
+    region: singapore
+    branch: main
+    healthCheckPath: /health
+    envVars:
+      # Render makes a random key once and keeps it. Read it in the dashboard, under Environment.
+      - key: MCP_API_KEY
+        generateValue: true
+      # A request passes Cloudflare and Render first. The visitor's own address is third from the right.
+      - key: TRUSTED_PROXY_HOPS
+        value: "3"

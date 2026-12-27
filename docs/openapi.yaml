@@ -1,0 +1,88 @@
+openapi: 3.1.0
+info:
+  title: hire-me-mcp (hosted version)
+  version: 0.1.0
+  description: |
+    The HTTP endpoints of the hosted server. The tools themselves are not REST endpoints: MCP clients find and call
+    them through `/mcp`. They are documented in the README.
+servers:
+  - url: http://localhost:3000
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Is the server running?
+      description: Needs no key. Does not contact the two apps, so it does not wake them.
+      security: []
+      responses:
+        '200':
+          description: The server is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, version]
+                properties:
+                  status: { type: string, const: ok }
+                  version: { type: string, examples: [0.1.0] }
+  /mcp:
+    post:
+      operationId: sendMcpMessage
+      summary: The MCP server (Streamable HTTP)
+      description: |
+        Takes one JSON-RPC message, up to 200 KB. Use an MCP client instead of calling this by hand.
+        See https://modelcontextprotocol.io for the message format.
+      security:
+        - apiKey: []
+      parameters:
+        - name: X-Jobviously-Session
+          in: header
+          description: The caller's own Jobviously code. Only the resume tools need it.
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,64}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: The JSON-RPC answer, as JSON or as an event stream. A tool that failed also answers 200.
+          content:
+            application/json:
+              schema: { type: object }
+            text/event-stream:
+              schema: { type: string }
+        '202':
+          description: A notification was received. There is no answer.
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429':
+          description: More than 60 requests in a minute.
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: The server's `MCP_API_KEY`
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          description: A text, or a JSON-RPC error object if the message itself was wrong
+          type: [string, object]
+  responses:
+    Error:
+      description: The request was refused. `error` says why.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

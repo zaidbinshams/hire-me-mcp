@@ -1,11 +1,38 @@
 # hire-me-mcp
 
-An MCP server that lets AI assistants use two live apps as tools:
+Ask your AI assistant to review your GitHub profile or tailor your resume to a job, and it does it with two live apps:
 
-- [Delete Your GitHub](https://deleteyourgithub.pages.dev): reviews a public GitHub profile
-- [Jobviously](https://jobviously.pages.dev): tailors a resume to a job description
+- [Delete Your GitHub](https://deleteyourgithub.pages.dev) reviews a public GitHub profile
+- [Jobviously](https://jobviously.pages.dev) tailors a resume to a job description, without inventing experience
 
-> **Work in progress.** Everything below works on your own computer. The hosted version is not online yet.
+hire-me-mcp connects them to any assistant that supports [MCP](https://modelcontextprotocol.io), the open standard for
+giving AI assistants tools.
+
+| Tool | What it does |
+| --- | --- |
+| [`review_github_profile`](#review_github_profile) | Scores a profile and lists the most important fixes |
+| [`tailor_resume`](#tailor_resume) | Makes a tailored one-page resume as a PDF and LaTeX |
+| [`list_resume_versions`](#list_resume_versions) | Lists the resumes you have made |
+| [`get_resume_version`](#get_resume_version) | Shows one resume and what was changed |
+
+## How it works
+
+```
+                      your computer (stdio)
+AI assistant  ───────────────────────────────────┐
+                                                 ├──►  hire-me-mcp  ──►  Delete Your GitHub
+AI assistant  ───────────────────────────────────┘                  ──►  Jobviously
+                      a server (HTTP)
+```
+
+- **One set of tools, two ways to connect.** Run it on your own computer, or [host it](#hosted-version) for others.
+- **Made for slow, sleeping servers.** It wakes the apps, and work that outlasts a client's time limit is collected
+  with a second call instead of being done twice.
+- **Errors say what to do next,** so the assistant can explain them or try again.
+- **Careful with private data.** Keys, codes and resume text never go into logs, and people who share a hosted server
+  cannot see each other's work.
+
+Built with TypeScript, the official MCP SDK, Zod and Express.
 
 ## Set up
 
@@ -206,7 +233,8 @@ Example call:
 
 ## Hosted version
 
-The same tools over HTTP, so people can use them without installing anything. Try it on your own computer:
+The same tools over HTTP, so people can use them without installing anything. To put it online for free, see
+[docs/deploy.md](docs/deploy.md). To try it on your own computer:
 
 ```bash
 npm run start:http
@@ -217,7 +245,7 @@ npm run start:http
 | `POST /mcp` | The MCP server (Streamable HTTP) |
 | `GET /health` | Answers `{"status":"ok","version":"0.1.0"}`. Needs no key and does not wake the apps |
 
-Clients send these headers:
+[docs/openapi.yaml](docs/openapi.yaml) describes both. Clients send these headers:
 
 | Header | Meaning |
 | --- | --- |
@@ -248,7 +276,7 @@ What is different from the local version:
 ## Slow first calls
 
 The apps run on free servers that sleep after 15 quiet minutes and take about 35 seconds to wake. The server waits
-for them. Tailoring also takes a while. Many MCP clients give up on a call after 60 seconds, so if the result is not ready within 50, the
+for them. A hosted copy of this server sleeps the same way. Tailoring also takes a while. Many MCP clients give up on a call after 60 seconds, so if the result is not ready within 50, the
 assistant is told to call again. The work goes on in the meantime, and the second call collects the result.
 
 ## Settings
@@ -281,6 +309,7 @@ Only for the hosted version, which ignores `JOBVIOUSLY_SESSION_ID` and `RESUME_F
 | `npm run dev:http` | The same for the hosted version |
 | `npm test` | Runs the tests, with the apps mocked |
 | `npm run typecheck` | Checks the types |
+| `docker build -t hire-me-mcp .` | Builds the image of the hosted version |
 | `npm run build` | Compiles `src/` into `dist/`. Clients run this version, so build after every change |
 
 To call the tools by hand, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector), the official
