@@ -2,6 +2,7 @@
   "name": "hire-me-mcp",
   "version": "0.1.0",
   "description": "MCP server that lets AI assistants tailor resumes with Jobviously and review GitHub profiles with Delete Your GitHub.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": {

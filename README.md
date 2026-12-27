@@ -324,3 +324,7 @@ npx @modelcontextprotocol/inspector node dist/index.js
 ```
 
 Click **Connect**, then open **Tools**. It officially needs Node 22.23.4, 24.22.1 or newer.
+
+## License
+
+[MIT](LICENSE). It covers this repository, not Jobviously or Delete Your GitHub.
