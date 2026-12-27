@@ -1,9 +1,8 @@
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { createMcpHandler } from '@modelcontextprotocol/server'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Client } from '@modelcontextprotocol/client'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { ApiClient } from '../src/lib/api-client.js'
 import { PendingCalls } from '../src/lib/pending-calls.js'
-import { createServer } from '../src/server.js'
+import { connect, textOf } from './helpers.js'
 
 // Shaped like a real answer from POST /api/roasts, but shorter.
 const appAnswer = {
@@ -33,20 +32,15 @@ const appAnswer = {
 
 const reviewApi = vi.fn<(body: unknown) => Response | Promise<Response>>()
 let client: Client
-let handler: ReturnType<typeof createMcpHandler>
 
-/** Connects a real MCP client to the real server. Only the app behind it is mocked. */
 beforeEach(async () => {
   reviewApi.mockReset().mockImplementation(() => Response.json(appAnswer))
-  const logger = { info: vi.fn(), error: vi.fn() }
-  const deps = {
-    logger,
-    reviewSiteUrl: 'https://review.test',
-    pendingReviews: new PendingCalls<never>({ waitMs: 200 }),
+  client = await connect({
+    pendingReviews: new PendingCalls({ waitMs: 200 }),
     reviewClient: new ApiClient({
       appName: 'Delete Your GitHub',
       baseUrl: 'https://review.test',
-      logger,
+      logger: { info: vi.fn(), error: vi.fn() },
       fetch: async (input, init) => {
         const { pathname } = new URL(String(input))
         if (pathname === '/api/health') return Response.json({ status: 'ok' })
@@ -54,28 +48,11 @@ beforeEach(async () => {
         return reviewApi(JSON.parse(String(init?.body)))
       },
     }),
-  }
-  handler = createMcpHandler(() => createServer(deps))
-  client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode: 'auto' } })
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL('http://test.local/mcp'), {
-      fetch: (url, init) => handler.fetch(new Request(url, init)),
-    }),
-  )
-})
-
-afterEach(async () => {
-  await client.close()
-  await handler.close()
+  })
 })
 
 const review = (args: Record<string, unknown>) =>
   client.callTool({ name: 'review_github_profile', arguments: args })
-
-function textOf(result: Awaited<ReturnType<typeof review>>): string {
-  const [block] = result.content
-  return block?.type === 'text' ? block.text : ''
-}
 
 test('returns a compact review with a share link', async () => {
   const result = await review({ username: 'octocat' })

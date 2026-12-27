@@ -12,7 +12,8 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "setup": "tsx scripts/setup.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",

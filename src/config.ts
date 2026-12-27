@@ -2,8 +2,14 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as z from 'zod'
 
+/** Jobviously's rule for session codes. */
+export const SESSION_CODE = /^[A-Za-z0-9_-]{8,64}$/
+
 const configSchema = z.object({
   GITHUB_REVIEW_URL: z.url({ protocol: /^https?$/ }).default('https://deleteyourgithub.pages.dev'),
+  JOBVIOUSLY_URL: z.url({ protocol: /^https?$/ }).default('https://jobviously-do4z.onrender.com'),
+  // Secret: whoever has it can read the resumes. Without it, only the resume tools stop working.
+  JOBVIOUSLY_SESSION_ID: z.string().regex(SESSION_CODE, 'is not a valid code. Run "npm run setup" again').optional(),
 })
 
 export type Config = z.infer<typeof configSchema>
@@ -18,10 +24,11 @@ export function parseConfig(env: NodeJS.ProcessEnv): Config {
   throw new Error(`Check these settings: ${problems.join('; ')}`)
 }
 
+/** The project folder's .env. Not the current folder's: an MCP client may start the server from anywhere. */
+export const ENV_FILE = fileURLToPath(new URL('../.env', import.meta.url))
+
 /** Reads .env from the project folder, if there is one. Variables that are already set win. */
 export function loadConfig(): Config {
-  // Not the current folder: an MCP client may start the server from anywhere.
-  const envFile = fileURLToPath(new URL('../.env', import.meta.url))
-  if (existsSync(envFile)) process.loadEnvFile(envFile)
+  if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE)
   return parseConfig(process.env)
 }

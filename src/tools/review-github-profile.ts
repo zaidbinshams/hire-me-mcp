@@ -5,6 +5,7 @@ import type { ApiClient } from '../lib/api-client.js'
 import { AppError, toErrorResult } from '../lib/errors.js'
 import type { Logger } from '../lib/logger.js'
 import type { PendingCalls } from '../lib/pending-calls.js'
+import { toDataResult } from '../lib/results.js'
 
 export interface ReviewToolDeps {
   reviewClient: ApiClient
@@ -86,9 +87,7 @@ export function registerReviewGithubProfile(server: McpServer, deps: ReviewToolD
     async (request) => {
       try {
         const review = await getReview(deps, request)
-        const summary = summarize(review, deps.reviewSiteUrl)
-        // The same data twice: clients that do not read structured results use the text.
-        return { structuredContent: summary, content: [{ type: 'text', text: JSON.stringify(summary) }] }
+        return toDataResult(summarize(review, deps.reviewSiteUrl))
       } catch (error) {
         return toErrorResult(error, deps.logger)
       }

@@ -1,4 +1,5 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
+import { createJobviouslyClient } from './clients/jobviously.js'
 import { loadConfig } from './config.js'
 import { ApiClient } from './lib/api-client.js'
 import { logger } from './lib/logger.js'
@@ -12,6 +13,10 @@ const deps: ServerDeps = {
   reviewClient: new ApiClient({ appName: 'Delete Your GitHub', baseUrl: config.GITHUB_REVIEW_URL, logger }),
   pendingReviews: new PendingCalls(),
   reviewSiteUrl: config.GITHUB_REVIEW_URL,
+  jobviouslyClient: config.JOBVIOUSLY_SESSION_ID
+    ? createJobviouslyClient({ baseUrl: config.JOBVIOUSLY_URL, logger }, config.JOBVIOUSLY_SESSION_ID)
+    : undefined,
+  pendingVersions: new PendingCalls(),
   logger,
 }
 

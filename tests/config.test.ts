@@ -12,3 +12,12 @@ test('names a wrong setting without showing its value', () => {
   expect(parse).toThrow(/GITHUB_REVIEW_URL/)
   expect(parse).not.toThrow(/my-secret/)
 })
+
+test('the Jobviously code is optional, and a wrong one is not shown', () => {
+  expect(parseConfig({}).JOBVIOUSLY_SESSION_ID).toBeUndefined()
+  expect(parseConfig({ JOBVIOUSLY_SESSION_ID: 'abcd-1234' }).JOBVIOUSLY_SESSION_ID).toBe('abcd-1234')
+
+  const parse = () => parseConfig({ JOBVIOUSLY_SESSION_ID: 'my secret' })
+  expect(parse).toThrow(/JOBVIOUSLY_SESSION_ID.*npm run setup/)
+  expect(parse).not.toThrow(/my secret/)
+})

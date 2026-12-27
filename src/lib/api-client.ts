@@ -16,15 +16,18 @@ export interface ApiClientOptions {
   timing?: Partial<typeof DEFAULT_TIMING>
 }
 
-export interface JsonRequest<T> {
+export interface ApiRequest {
   method?: 'GET' | 'POST' | 'PUT'
   path: string
   body?: unknown
-  /** What the answer must look like. */
-  schema: z.ZodType<T>
   timeoutMs?: number
   /** Aborts the request when the client cancels the tool call. */
   signal?: AbortSignal
+}
+
+export interface JsonRequest<T> extends ApiRequest {
+  /** What the answer must look like. */
+  schema: z.ZodType<T>
 }
 
 const DEFAULT_TIMING = {
@@ -59,9 +62,10 @@ const errorBodySchema = z.object({
 interface Answer {
   status: number
   ok: boolean
+  text: string
   /** The parsed JSON, or undefined when the answer was not JSON. */
   json: unknown
-  retryAfter: string | null
+  headers: Headers
 }
 
 /** Calls one app's REST API, and copes with the app being asleep. Every failure it throws is an AppError. */
@@ -78,10 +82,7 @@ export class ApiClient {
   }
 
   async json<T>(request: JsonRequest<T>): Promise<T> {
-    await this.#wake(request.signal)
-    const answer = await this.#sendWithRetries(request)
-    if (!answer.ok) throw this.#refusal(answer, request.method)
-
+    const answer = await this.#request(request)
     const parsed = request.schema.safeParse(answer.json)
     if (!parsed.success) {
       // Log where the answer was wrong, but not the values: they may be personal.
@@ -95,6 +96,19 @@ export class ApiClient {
       )
     }
     return parsed.data
+  }
+
+  /** For answers that are not JSON, such as LaTeX. */
+  async text(request: ApiRequest): Promise<{ text: string; headers: Headers }> {
+    const { text, headers } = await this.#request(request)
+    return { text, headers }
+  }
+
+  async #request(request: ApiRequest): Promise<Answer> {
+    await this.#wake(request.signal)
+    const answer = await this.#sendWithRetries(request)
+    if (!answer.ok) throw this.#refusal(answer, request.method)
+    return answer
   }
 
   /** Waits until the app answers its health check. Does nothing if the app answered recently. */
@@ -124,7 +138,7 @@ export class ApiClient {
     )
   }
 
-  async #sendWithRetries(request: JsonRequest<unknown>): Promise<Answer> {
+  async #sendWithRetries(request: ApiRequest): Promise<Answer> {
     const { method = 'GET', path, body, signal } = request
     const timeoutMs = request.timeoutMs ?? this.#timing.requestTimeoutMs
     // Only reads are repeated. A repeated write could create duplicates or spend the AI quota twice.
@@ -159,7 +173,7 @@ export class ApiClient {
       const response = await this.#fetch(new URL(path, baseUrl), {
         method,
         headers: {
-          Accept: 'application/json',
+          Accept: 'application/json, */*;q=0.5',
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...(isHealth ? {} : headers),
         },
@@ -172,8 +186,9 @@ export class ApiClient {
       const answer: Answer = {
         status: response.status,
         ok: response.ok,
+        text,
         json: parseJson(text),
-        retryAfter: response.headers.get('retry-after'),
+        headers: response.headers,
       }
       if (answer.ok) this.#lastAnswerAt = performance.now()
       // The app may have gone back to sleep, so check its health before the next call.
@@ -216,7 +231,7 @@ export class ApiClient {
     const body = errorBodySchema.safeParse(answer.json).data
     const said = appMessage(body)
     const message = said ? `${appName} says: ${said}` : `${appName} answered with an error (status ${status}).`
-    const wait = secondsToWait(answer.retryAfter, body?.retry_at)
+    const wait = secondsToWait(answer.headers.get('retry-after'), body?.retry_at)
     const advice = wait === undefined ? '' : ` Try again in about ${describeWait(wait)}.`
     const kind = status === 429 ? 'rate_limited' : status >= 500 ? 'app_error' : 'rejected'
     return new AppError(kind, message + advice, status)

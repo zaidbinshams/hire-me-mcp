@@ -20,5 +20,9 @@ test.each(['legacy', 'auto'] as const)('a %s client can connect over stdio', asy
 
   expect(client.getServerVersion()).toMatchObject({ name: 'hire-me-mcp', version: '0.1.0' })
   const { tools } = await client.listTools()
-  expect(tools.map((tool) => tool.name)).toEqual(['review_github_profile'])
+  expect(tools.map((tool) => tool.name)).toEqual([
+    'review_github_profile',
+    'list_resume_versions',
+    'get_resume_version',
+  ])
 })

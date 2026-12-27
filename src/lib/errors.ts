@@ -2,6 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { Logger } from './logger.js'
 
 export type AppErrorKind =
+  | 'not_set_up' // a setting is missing
   | 'waking_up' // the free server is still starting
   | 'unreachable' // no usable answer from the app
   | 'timeout' // the app took the request but did not finish in time
