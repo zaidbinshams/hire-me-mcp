@@ -5,7 +5,7 @@ An MCP server that lets AI assistants use two live apps as tools:
 - [Delete Your GitHub](https://deleteyourgithub.pages.dev): reviews a public GitHub profile
 - [Jobviously](https://jobviously.pages.dev): tailors a resume to a job description
 
-> **Work in progress.** All the tools below work on your own computer. A hosted version is coming next.
+> **Work in progress.** Everything below works on your own computer. The hosted version is not online yet.
 
 ## Set up
 
@@ -204,6 +204,47 @@ Example call:
 { "job_id": "a1b2c3d4e5f6", "version_id": "f6e5d4c3b2a1", "include_latex": true }
 ```
 
+## Hosted version
+
+The same tools over HTTP, so people can use them without installing anything. Try it on your own computer:
+
+```bash
+npm run start:http
+```
+
+| Address | What it does |
+| --- | --- |
+| `POST /mcp` | The MCP server (Streamable HTTP) |
+| `GET /health` | Answers `{"status":"ok","version":"0.1.0"}`. Needs no key and does not wake the apps |
+
+Clients send these headers:
+
+| Header | Meaning |
+| --- | --- |
+| `Authorization: Bearer <key>` | The server's `MCP_API_KEY`. Without one, the server only runs on your own computer |
+| `X-Jobviously-Session: <code>` | **Your** Jobviously code. Only the resume tools need it |
+
+To find your code, open the console on [Jobviously](https://jobviously.pages.dev) and run
+`localStorage.getItem('jobviously.sessionId')`. The code opens your resumes, so only send it to a server you trust.
+This one does not save or log it.
+
+In Claude Code, with your own values:
+
+```bash
+claude mcp add --transport http hire-me-hosted http://localhost:3000/mcp --header "Authorization: Bearer YOUR_KEY" --header "X-Jobviously-Session: YOUR_CODE"
+```
+
+What is different from the local version:
+
+- **No files are saved.** `tailor_resume` returns the LaTeX source, and `pdf_path` and `tex_path` are `null`. If you use
+  your browser's code, the new resume also appears on the Jobviously website, where you can download the PDF.
+- **Limits for each person:** 60 requests per minute and 5 AI requests per hour.
+- **Limits for everyone together:** 8 tailored resumes and 10 new reviews per hour, because the apps see the hosted
+  server as one visitor.
+- **Requests can be up to 200 KB.**
+- **Only share the key with people outside the EEA, Switzerland and the UK.** The apps cannot see where the people
+  behind this server are, and Gemini's free tier may not be used there.
+
 ## Slow first calls
 
 The apps run on free servers that sleep after 15 quiet minutes and take about 35 seconds to wake. The server waits
@@ -221,12 +262,23 @@ All optional. Copy [.env.example](.env.example) to `.env` to change one, then re
 | `RESUME_FOLDER` | `~/Downloads`. Must be a full path or start with `~/` |
 | `JOBVIOUSLY_SESSION_ID` | none. `npm run setup` fills it in. **Secret** |
 
+Only for the hosted version, which ignores `JOBVIOUSLY_SESSION_ID` and `RESUME_FOLDER`:
+
+| Name | Default |
+| --- | --- |
+| `HOST` | `127.0.0.1`, which only your own computer can reach. Any other address needs a key |
+| `PORT` | `3000` |
+| `MCP_API_KEY` | none. At least 32 characters: `openssl rand -hex 32`. **Secret** |
+| `ALLOWED_ORIGINS` | none. Websites that may call the server from a browser |
+| `TRUSTED_PROXY_HOPS` | `0`. The number of proxies in front of the server, used to tell visitors apart |
+
 ## Development
 
 | Command | What it does |
 | --- | --- |
 | `npm run setup` | Copies your Jobviously profile for the resume tools |
 | `npm run dev` | Runs the server from the TypeScript source |
+| `npm run dev:http` | The same for the hosted version |
 | `npm test` | Runs the tests, with the apps mocked |
 | `npm run typecheck` | Checks the types |
 | `npm run build` | Compiles `src/` into `dist/`. Clients run this version, so build after every change |

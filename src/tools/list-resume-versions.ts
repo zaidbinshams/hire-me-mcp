@@ -7,8 +7,10 @@ import type { Logger } from '../lib/logger.js'
 import { toDataResult } from '../lib/results.js'
 
 export interface ListVersionsDeps {
-  /** undefined until the user has run the setup. */
+  /** undefined when we do not have the user's Jobviously code. */
   jobviouslyClient: ApiClient | undefined
+  /** Tells the assistant how the user can connect their profile. */
+  howToSetUp: string
   logger: Logger
 }
 
@@ -51,7 +53,7 @@ export function registerListResumeVersions(server: McpServer, deps: ListVersions
     },
     async ({ job_id, limit }, ctx) => {
       try {
-        const client = requireJobviously(deps.jobviouslyClient)
+        const client = requireJobviously(deps)
         const { signal } = ctx.mcpReq
         const jobs = (await listJobs(client, signal)).filter((job) => !job_id || job.id === job_id)
         if (job_id && jobs.length === 0) {
@@ -72,13 +74,9 @@ export function registerListResumeVersions(server: McpServer, deps: ListVersions
   )
 }
 
-export function requireJobviously(client: ApiClient | undefined): ApiClient {
-  if (client) return client
-  throw new AppError(
-    'not_set_up',
-    'The resume tools are not set up yet. Ask the user to run "npm run setup" in the hire-me-mcp folder, ' +
-      'then restart this MCP client.',
-  )
+export function requireJobviously(deps: Pick<ListVersionsDeps, 'jobviouslyClient' | 'howToSetUp'>): ApiClient {
+  if (deps.jobviouslyClient) return deps.jobviouslyClient
+  throw new AppError('not_set_up', `The resume tools are not set up yet. ${deps.howToSetUp}`)
 }
 
 async function versionsOf(client: ApiClient, jobs: Job[], signal: AbortSignal) {

@@ -15,16 +15,17 @@ import {
 import type { ApiClient } from '../lib/api-client.js'
 import { AppError, toErrorResult } from '../lib/errors.js'
 import type { Logger } from '../lib/logger.js'
-import type { PendingCalls } from '../lib/pending-calls.js'
+import type { CallRunner } from '../lib/pending-calls.js'
 import { saveTogether, toFileNamePart } from '../lib/resume-files.js'
 import { toDataResult } from '../lib/results.js'
 import { requireJobviously } from './list-resume-versions.js'
 
 export interface TailorResumeDeps {
   jobviouslyClient: ApiClient | undefined
-  pendingTailoring: PendingCalls<Tailored>
-  /** Where the PDF and LaTeX files go. */
-  resumeFolder: string
+  howToSetUp: string
+  pendingTailoring: CallRunner<Tailored>
+  /** Where the PDF and LaTeX files go. undefined on a hosted server, which has no folder of the user's. */
+  resumeFolder: string | undefined
   logger: Logger
 }
 
@@ -55,7 +56,7 @@ const inputSchema = z.object({
   include_latex: z
     .boolean()
     .default(true)
-    .describe('Return the LaTeX source too. The .tex file is saved either way, so set false for a shorter answer.'),
+    .describe('Return the LaTeX source too. Set false for a shorter answer. get_resume_version can return it later.'),
 })
 
 const skill = z.object({ name: z.string(), importance: z.enum(['required', 'preferred']) })
@@ -80,7 +81,7 @@ const outputSchema = z.object({
     .array(z.object({ entry: z.string(), original: z.string(), proposed: z.string(), problems: z.array(z.string()) }))
     .describe('Rewordings Jobviously refused because they claimed something new. The resume keeps the original.'),
   warnings: z.array(z.string()),
-  pdf_path: z.string().nullable().describe("The PDF on the user's computer, or null if it could not be made"),
+  pdf_path: z.string().nullable().describe("The PDF on the user's computer, or null if there is none"),
   tex_path: z.string().nullable(),
   page_count: z.number().nullable(),
   file_problems: z.array(z.string()).describe('Why a file is missing. The resume itself is saved in Jobviously.'),
@@ -94,9 +95,11 @@ export function registerTailorResume(server: McpServer, deps: TailorResumeDeps):
       title: 'Tailor a resume',
       description:
         "Tailors the user's resume to a job description with Jobviously. It picks, orders and rewords what is in " +
-        "the user's saved profile, and never invents experience. Saves a new version in Jobviously and a PDF and " +
-        '.tex file on this computer, then returns their paths, the match score, missing skills and every ' +
-        'reworded bullet. Show the user the changes so they can check them. It usually takes about a minute. If it ' +
+        "the user's saved profile, and never invents experience. Saves a new version in Jobviously" +
+        (deps.resumeFolder ? ' and a PDF and .tex file on this computer' : '') +
+        '. Returns the match score, missing skills, every reworded bullet and ' +
+        (deps.resumeFolder ? 'the file paths' : 'the LaTeX source') +
+        '. Show the user the changes so they can check them. It usually takes about a minute. If it ' +
         'says the work is still running, call it again with the same arguments to collect the result. After that, ' +
         'another call makes another version and uses the limited AI quota again.',
       inputSchema,
@@ -105,7 +108,7 @@ export function registerTailorResume(server: McpServer, deps: TailorResumeDeps):
     },
     async ({ include_latex, ...input }) => {
       try {
-        const client = requireJobviously(deps.jobviouslyClient)
+        const client = requireJobviously(deps)
         const wanted = { title: input.job_title, company: input.company, text: input.job_description }
         const outcome = await deps.pendingTailoring.run(JSON.stringify(wanted), () => tailor(client, wanted, deps))
         if (outcome.done) return toDataResult(summarize(outcome.value, include_latex))
@@ -122,7 +125,7 @@ export function registerTailorResume(server: McpServer, deps: TailorResumeDeps):
 }
 
 async function tailor(client: ApiClient, wanted: NewJob, deps: TailorResumeDeps): Promise<Tailored> {
-  await requireProfile(client)
+  await requireProfile(client, deps.howToSetUp)
   const job = await findOrCreateJob(client, wanted)
   const analysis = await analyzeJob(client, job.id)
   const version = await tailorJob(client, job.id)
@@ -130,16 +133,12 @@ async function tailor(client: ApiClient, wanted: NewJob, deps: TailorResumeDeps)
 }
 
 /** Checked first, so a missing profile does not leave an unused job behind. */
-async function requireProfile(client: ApiClient): Promise<void> {
+async function requireProfile(client: ApiClient, howToSetUp: string): Promise<void> {
   try {
     await getProfile(client)
   } catch (error) {
     if (!(error instanceof AppError) || error.status !== 404) throw error
-    throw new AppError(
-      'not_set_up',
-      'There is no resume profile for hire-me-mcp to use. Ask the user to save one on the Jobviously website, then ' +
-        'run "npm run setup" in the hire-me-mcp folder.',
-    )
+    throw new AppError('not_set_up', `There is no resume profile to tailor yet. ${howToSetUp}`)
   }
 }
 
@@ -163,13 +162,15 @@ async function makeFiles(
   }
 
   // One after the other: each is a build on a small free server.
-  const pdf = await attempt('Making the PDF failed', () => getPdf(client, job.id, versionId))
+  const pdf = resumeFolder
+    ? await attempt('Making the PDF failed', () => getPdf(client, job.id, versionId))
+    : undefined
   const latex = await attempt('Getting the LaTeX failed', () => getLatex(client, job.id, versionId))
 
   const contents = { ...(pdf && { pdf: pdf.data }), ...(latex && { tex: latex.source }) }
   const name = ['Resume', toFileNamePart(job.title), toFileNamePart(job.company)].filter(Boolean).join(' - ')
   const paths =
-    Object.keys(contents).length > 0
+    resumeFolder && Object.keys(contents).length > 0
       ? await attempt(`Saving to ${resumeFolder} failed`, () => saveTogether(resumeFolder, name, contents))
       : undefined
   return {

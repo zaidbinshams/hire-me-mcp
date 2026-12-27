@@ -4,13 +4,14 @@ import { getLatex, getVersion, idSchema, type Latex, type ResumeVersion } from '
 import type { ApiClient } from '../lib/api-client.js'
 import { AppError, toErrorResult } from '../lib/errors.js'
 import type { Logger } from '../lib/logger.js'
-import type { PendingCalls } from '../lib/pending-calls.js'
+import type { CallRunner } from '../lib/pending-calls.js'
 import { toDataResult } from '../lib/results.js'
 import { requireJobviously } from './list-resume-versions.js'
 
 export interface GetVersionDeps {
   jobviouslyClient: ApiClient | undefined
-  pendingVersions: PendingCalls<VersionWithLatex>
+  howToSetUp: string
+  pendingVersions: CallRunner<VersionWithLatex>
   logger: Logger
 }
 
@@ -82,7 +83,7 @@ export function registerGetResumeVersion(server: McpServer, deps: GetVersionDeps
     },
     async ({ job_id, version_id, include_latex }) => {
       try {
-        const client = requireJobviously(deps.jobviouslyClient)
+        const client = requireJobviously(deps)
         const key = JSON.stringify([job_id, version_id, include_latex])
         const outcome = await deps.pendingVersions.run(key, async () => {
           const version = await getVersion(client, job_id, version_id)

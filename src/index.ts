@@ -16,6 +16,9 @@ const deps: ServerDeps = {
   jobviouslyClient: config.JOBVIOUSLY_SESSION_ID
     ? createJobviouslyClient({ baseUrl: config.JOBVIOUSLY_URL, logger }, config.JOBVIOUSLY_SESSION_ID)
     : undefined,
+  howToSetUp:
+    'Ask the user to save a profile on https://jobviously.pages.dev, run "npm run setup" in the hire-me-mcp ' +
+    'folder, then restart this MCP client.',
   pendingTailoring: new PendingCalls(),
   resumeFolder: config.RESUME_FOLDER,
   pendingVersions: new PendingCalls(),

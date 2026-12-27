@@ -2,6 +2,11 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 export type Outcome<T> = { done: true; value: T } | { done: false }
 
+/** What the tools need: run some work, or collect it if it is already running. */
+export interface CallRunner<T> {
+  run(key: string, start: () => Promise<T>): Promise<Outcome<T>>
+}
+
 /**
  * Keeps slow work running after we stop waiting for it.
  *
@@ -9,7 +14,7 @@ export type Outcome<T> = { done: true; value: T } | { done: false }
  * waits a while, and if the work is not done it asks the assistant to call again. The second call picks
  * up the same work instead of starting (and paying for) it twice.
  */
-export class PendingCalls<T> {
+export class PendingCalls<T> implements CallRunner<T> {
   readonly #calls = new Map<string, Promise<T>>()
   readonly #waitMs: number
   readonly #keepMs: number
@@ -36,6 +41,21 @@ export class PendingCalls<T> {
       throw error
     } finally {
       stopWaiting.abort()
+    }
+  }
+
+  /**
+   * The same store, for one person only. Nobody else can collect their results, even with identical arguments.
+   *
+   * @param beforeStart runs before new work starts, but not when collecting. It can throw to refuse.
+   */
+  forOwner(owner: string, beforeStart: () => void = () => {}): CallRunner<T> {
+    return {
+      run: (key, start) =>
+        this.run(JSON.stringify([owner, key]), async () => {
+          beforeStart()
+          return start()
+        }),
     }
   }
 

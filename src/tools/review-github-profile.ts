@@ -4,12 +4,12 @@ import { requestReview, TONES, type Review, type ReviewRequest } from '../client
 import type { ApiClient } from '../lib/api-client.js'
 import { AppError, toErrorResult } from '../lib/errors.js'
 import type { Logger } from '../lib/logger.js'
-import type { PendingCalls } from '../lib/pending-calls.js'
+import type { CallRunner } from '../lib/pending-calls.js'
 import { toDataResult } from '../lib/results.js'
 
 export interface ReviewToolDeps {
   reviewClient: ApiClient
-  pendingReviews: PendingCalls<Review>
+  pendingReviews: CallRunner<Review>
   /** The website's address, for share links. */
   reviewSiteUrl: string
   logger: Logger

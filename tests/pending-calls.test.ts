@@ -43,3 +43,17 @@ test('forgets a result that nobody collects', async () => {
 
   expect(await calls.run('a', async () => 'new')).toEqual({ done: true, value: 'new' })
 })
+
+test('forOwner() keeps people apart, and checks only before new work', async () => {
+  const pending = new PendingCalls<string>({ waitMs: 20 })
+  const beforeStart = vi.fn()
+  const ada = pending.forOwner('ada', beforeStart)
+  const work = Promise.withResolvers<string>()
+
+  expect(await ada.run('same', () => work.promise)).toEqual({ done: false })
+  expect(await pending.forOwner('bob').run('same', async () => 'for bob')).toEqual({ done: true, value: 'for bob' })
+
+  work.resolve('for ada')
+  expect(await ada.run('same', async () => 'started twice')).toEqual({ done: true, value: 'for ada' })
+  expect(beforeStart).toHaveBeenCalledTimes(1)
+})

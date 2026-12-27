@@ -70,7 +70,7 @@ beforeEach(async () => {
 
 afterEach(() => rmSync(folder, { recursive: true }))
 
-function connectWith(resumeFolder: string): Promise<Client> {
+function connectWith(resumeFolder: string | undefined): Promise<Client> {
   const jobviouslyClient = createJobviouslyClient(
     {
       baseUrl: 'https://jobs.test',
@@ -186,6 +186,22 @@ test('a failed PDF does not hide the resume', async () => {
     tex_path: expect.stringContaining('.tex'),
     file_problems: ['Making the PDF failed: Jobviously says: No PDF.'],
   })
+})
+
+test('without a folder, as on a hosted server, it returns the LaTeX and builds no PDF', async () => {
+  client = await connectWith(undefined)
+
+  const { structuredContent } = await tailor()
+
+  expect(structuredContent).toMatchObject({
+    pdf_path: null,
+    tex_path: null,
+    latex: '\\documentclass{article}',
+    file_problems: [],
+  })
+  expect(requestsTo('GET /api/jobs/job1/tailoring/pdf')).toHaveLength(0)
+  const { tools } = await client.listTools()
+  expect(tools.find(({ name }) => name === 'tailor_resume')?.description).not.toContain('on this computer')
 })
 
 test('a folder that cannot be written to does not hide the resume', async () => {

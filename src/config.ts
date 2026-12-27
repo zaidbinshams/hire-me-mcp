@@ -7,6 +7,10 @@ import * as z from 'zod'
 /** Jobviously's rule for session codes. */
 export const SESSION_CODE = /^[A-Za-z0-9_-]{8,64}$/
 
+function isOrigin(text: string): boolean {
+  return URL.canParse(text) && new URL(text).origin === text
+}
+
 const configSchema = z.object({
   GITHUB_REVIEW_URL: z.url({ protocol: /^https?$/ }).default('https://deleteyourgithub.pages.dev'),
   JOBVIOUSLY_URL: z.url({ protocol: /^https?$/ }).default('https://jobviously-do4z.onrender.com'),
@@ -18,6 +22,18 @@ const configSchema = z.object({
     .transform((folder) => folder.replace(/^~(?=$|[\\/])/, homedir()))
     // The client decides which folder the server starts in, so a relative path could end up anywhere.
     .refine(isAbsolute, 'must be a full path, or start with ~/'),
+
+  // The rest is only for the hosted version (src/http.ts).
+  HOST: z.string().default('127.0.0.1'),
+  PORT: z.coerce.number().int().min(0).max(65_535).default(3000),
+  MCP_API_KEY: z.string().min(32, 'must have at least 32 characters. Make one with: openssl rand -hex 32').optional(),
+  ALLOWED_ORIGINS: z
+    .string()
+    .default('')
+    .transform((list) => list.split(',').map((origin) => origin.trim()).filter(Boolean))
+    // An origin with a path or a final "/" would never match what browsers send.
+    .refine((list) => list.every(isOrigin), 'must be addresses like https://example.com, separated by commas'),
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
 })
 
 export type Config = z.infer<typeof configSchema>

@@ -29,3 +29,17 @@ test('the resume folder defaults to Downloads and must be a full path', () => {
   expect(parseConfig({ RESUME_FOLDER: '~/cv' }).RESUME_FOLDER).toBe(join(homedir(), 'cv'))
   expect(() => parseConfig({ RESUME_FOLDER: 'cv' })).toThrow(/RESUME_FOLDER.*full path/)
 })
+
+test('checks the settings of the hosted version', () => {
+  expect(parseConfig({})).toMatchObject({ HOST: '127.0.0.1', PORT: 3000, ALLOWED_ORIGINS: [], TRUSTED_PROXY_HOPS: 0 })
+  expect(parseConfig({ PORT: '10000', ALLOWED_ORIGINS: 'https://a.com, http://localhost:6274' })).toMatchObject({
+    PORT: 10000,
+    ALLOWED_ORIGINS: ['https://a.com', 'http://localhost:6274'],
+  })
+  expect(() => parseConfig({ ALLOWED_ORIGINS: 'https://a.com/' })).toThrow(/ALLOWED_ORIGINS/)
+  expect(() => parseConfig({ ALLOWED_ORIGINS: '*' })).toThrow(/ALLOWED_ORIGINS/)
+
+  const parse = () => parseConfig({ MCP_API_KEY: 'short-key' })
+  expect(parse).toThrow(/MCP_API_KEY.*32/)
+  expect(parse).not.toThrow(/short-key/)
+})

@@ -10,6 +10,8 @@ const packageJson = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 ) as { version: string }
 
+export const VERSION = packageJson.version
+
 export type ServerDeps = ReviewToolDeps & TailorResumeDeps & ListVersionsDeps & GetVersionDeps
 
 /**
@@ -18,7 +20,7 @@ export type ServerDeps = ReviewToolDeps & TailorResumeDeps & ListVersionsDeps & 
  */
 export function createServer(deps: ServerDeps): McpServer {
   const server = new McpServer(
-    { name: 'hire-me-mcp', version: packageJson.version },
+    { name: 'hire-me-mcp', version: VERSION },
     {
       // Clients may show this to the assistant as background about the whole server.
       instructions:
