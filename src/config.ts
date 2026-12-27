@@ -1,4 +1,6 @@
 import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as z from 'zod'
 
@@ -10,6 +12,12 @@ const configSchema = z.object({
   JOBVIOUSLY_URL: z.url({ protocol: /^https?$/ }).default('https://jobviously-do4z.onrender.com'),
   // Secret: whoever has it can read the resumes. Without it, only the resume tools stop working.
   JOBVIOUSLY_SESSION_ID: z.string().regex(SESSION_CODE, 'is not a valid code. Run "npm run setup" again').optional(),
+  RESUME_FOLDER: z
+    .string()
+    .default('~/Downloads')
+    .transform((folder) => folder.replace(/^~(?=$|[\\/])/, homedir()))
+    // The client decides which folder the server starts in, so a relative path could end up anywhere.
+    .refine(isAbsolute, 'must be a full path, or start with ~/'),
 })
 
 export type Config = z.infer<typeof configSchema>

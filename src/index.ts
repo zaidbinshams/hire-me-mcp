@@ -16,6 +16,8 @@ const deps: ServerDeps = {
   jobviouslyClient: config.JOBVIOUSLY_SESSION_ID
     ? createJobviouslyClient({ baseUrl: config.JOBVIOUSLY_URL, logger }, config.JOBVIOUSLY_SESSION_ID)
     : undefined,
+  pendingTailoring: new PendingCalls(),
+  resumeFolder: config.RESUME_FOLDER,
   pendingVersions: new PendingCalls(),
   logger,
 }

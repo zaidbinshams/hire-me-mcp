@@ -251,13 +251,16 @@ describe("the apps' error answers", () => {
   })
 })
 
-test('text() returns the answer as it is, with its headers, and explains errors like json()', async () => {
-  api.mockReturnValueOnce(new Response('\\documentclass{article}', { headers: { 'X-Page-Count': '1' } }))
-  const { text, headers } = await createClient().text({ path: '/api/latex' })
-  expect(text).toBe('\\documentclass{article}')
+test('file() returns the answer as it is, with its headers, and explains errors like json()', async () => {
+  const bytes = Buffer.from([0x25, 0x50, 0x44, 0x46, 0xff, 0x00])
+  api.mockReturnValueOnce(
+    new Response(bytes, { headers: { 'Content-Type': 'application/pdf', 'X-Page-Count': '1' } }),
+  )
+  const { body, headers } = await createClient().file({ path: '/api/pdf' })
+  expect(body.equals(bytes)).toBe(true)
   expect(headers.get('x-page-count')).toBe('1')
 
   api.mockReturnValueOnce(Response.json({ detail: 'Job not found.' }, { status: 404 }))
-  const error = await failure(createClient().text({ path: '/api/latex' }))
+  const error = await failure(createClient().file({ path: '/api/pdf' }))
   expect(error).toMatchObject({ kind: 'rejected', message: 'TestApp says: Job not found.' })
 })

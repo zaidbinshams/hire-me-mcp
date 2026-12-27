@@ -3,13 +3,14 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { registerGetResumeVersion, type GetVersionDeps } from './tools/get-resume-version.js'
 import { registerListResumeVersions, type ListVersionsDeps } from './tools/list-resume-versions.js'
 import { registerReviewGithubProfile, type ReviewToolDeps } from './tools/review-github-profile.js'
+import { registerTailorResume, type TailorResumeDeps } from './tools/tailor-resume.js'
 
 // package.json sits one level above both src/ and dist/, so this works before and after a build.
 const packageJson = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 ) as { version: string }
 
-export type ServerDeps = ReviewToolDeps & ListVersionsDeps & GetVersionDeps
+export type ServerDeps = ReviewToolDeps & TailorResumeDeps & ListVersionsDeps & GetVersionDeps
 
 /**
  * Builds the MCP server. It knows nothing about how clients connect to it,
@@ -25,6 +26,7 @@ export function createServer(deps: ServerDeps): McpServer {
     },
   )
   registerReviewGithubProfile(server, deps)
+  registerTailorResume(server, deps)
   registerListResumeVersions(server, deps)
   registerGetResumeVersion(server, deps)
   return server

@@ -62,7 +62,7 @@ const errorBodySchema = z.object({
 interface Answer {
   status: number
   ok: boolean
-  text: string
+  body: Buffer
   /** The parsed JSON, or undefined when the answer was not JSON. */
   json: unknown
   headers: Headers
@@ -98,10 +98,10 @@ export class ApiClient {
     return parsed.data
   }
 
-  /** For answers that are not JSON, such as LaTeX. */
-  async text(request: ApiRequest): Promise<{ text: string; headers: Headers }> {
-    const { text, headers } = await this.#request(request)
-    return { text, headers }
+  /** For answers that are files, such as a PDF. */
+  async file(request: ApiRequest): Promise<{ body: Buffer; headers: Headers }> {
+    const { body, headers } = await this.#request(request)
+    return { body, headers }
   }
 
   async #request(request: ApiRequest): Promise<Answer> {
@@ -163,7 +163,7 @@ export class ApiClient {
     options: { body?: unknown; timeoutMs: number; signal?: AbortSignal | undefined; isHealth?: boolean },
   ): Promise<Answer> {
     const { appName, baseUrl, headers, logger } = this.#options
-    const { body, timeoutMs, signal, isHealth = false } = options
+    const { body: data, timeoutMs, signal, isHealth = false } = options
     const timeout = AbortSignal.timeout(Math.ceil(timeoutMs))
     const started = performance.now()
     const log = (result: string | number) =>
@@ -174,20 +174,20 @@ export class ApiClient {
         method,
         headers: {
           Accept: 'application/json, */*;q=0.5',
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          ...(data === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...(isHealth ? {} : headers),
         },
-        body: body === undefined ? null : JSON.stringify(body),
+        body: data === undefined ? null : JSON.stringify(data),
         // Following a redirect could hand our private headers to another site.
         redirect: 'error',
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       })
-      const text = await response.text()
+      const body = Buffer.from(await response.arrayBuffer())
       const answer: Answer = {
         status: response.status,
         ok: response.ok,
-        text,
-        json: parseJson(text),
+        body,
+        json: isFile(response) ? undefined : parseJson(body.toString()),
         headers: response.headers,
       }
       if (answer.ok) this.#lastAnswerAt = performance.now()
@@ -232,7 +232,8 @@ export class ApiClient {
     const said = appMessage(body)
     const message = said ? `${appName} says: ${said}` : `${appName} answered with an error (status ${status}).`
     const wait = secondsToWait(answer.headers.get('retry-after'), body?.retry_at)
-    const advice = wait === undefined ? '' : ` Try again in about ${describeWait(wait)}.`
+    // Some messages already say when to try again.
+    const advice = wait === undefined || /try again/i.test(said ?? '') ? '' : ` Try again in about ${describeWait(wait)}.`
     const kind = status === 429 ? 'rate_limited' : status >= 500 ? 'app_error' : 'rejected'
     return new AppError(kind, message + advice, status)
   }
@@ -268,6 +269,11 @@ function describeWait(seconds: number): string {
   if (seconds < 90) return `${seconds} second${seconds === 1 ? '' : 's'}`
   const minutes = Math.ceil(seconds / 60)
   return minutes < 90 ? `${minutes} minutes` : `${Math.ceil(minutes / 60)} hours`
+}
+
+/** Files are not worth trying to read as JSON. */
+function isFile({ headers }: Response): boolean {
+  return /^application\/(pdf|x-tex)/.test(headers.get('content-type') ?? '')
 }
 
 function parseJson(text: string): unknown {

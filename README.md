@@ -5,8 +5,7 @@ An MCP server that lets AI assistants use two live apps as tools:
 - [Delete Your GitHub](https://deleteyourgithub.pages.dev): reviews a public GitHub profile
 - [Jobviously](https://jobviously.pages.dev): tailors a resume to a job description
 
-> **Work in progress.** Reviewing a GitHub profile and reading saved resumes work. Making a new tailored resume is
-> coming next.
+> **Work in progress.** All the tools below work on your own computer. A hosted version is coming next.
 
 ## Set up
 
@@ -77,6 +76,8 @@ its `node`. Then quit Claude Desktop completely and open it again.
 
 > Review the GitHub profile octocat. Be honest.
 
+> Tailor my resume to this job at Acme: (paste the job description)
+
 > Which resumes have I made so far?
 
 ## Tools
@@ -113,6 +114,48 @@ Good to know:
 - **Each new review is saved on a public page**, the same as on the website. Reviews are reused for 24 hours.
 - New reviews are limited to 10 per hour.
 - The app uses Gemini's free tier, so it is not available in the EEA, Switzerland or the UK.
+
+### `tailor_resume`
+
+Tailors your resume to a job description. It picks, orders and rewords what is in your profile, and Jobviously
+refuses rewordings that claim something new.
+
+| Input | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `job_description` | text, 30 to 20,000 characters | required | The full text, not a link |
+| `job_title` | text, up to 120 characters | required | For example "Backend Engineer" |
+| `company` | text, up to 120 characters | empty | |
+| `include_latex` | true or false | `true` | `false` leaves the LaTeX out of the answer. The file is saved either way |
+
+| Output | Meaning |
+| --- | --- |
+| `job_id`, `version_id` | The ids that `get_resume_version` needs |
+| `match_score` | 0 to 100, or `null` if the description names no known skills |
+| `matched_skills`, `missing_skills` | What the job asks for, and whether your profile has it. Missing skills are never added |
+| `overview` | What the resume emphasizes and why |
+| `reworded_bullets` | Every changed bullet: `entry`, `before`, `after`, `reason` |
+| `left_out`, `refused_rewordings`, `warnings` | Same as in `get_resume_version` |
+| `pdf_path`, `tex_path`, `page_count` | The files on your computer, in Downloads unless you change `RESUME_FOLDER` |
+| `file_problems` | Why a file is missing. The resume is still saved in Jobviously |
+| `latex` | The LaTeX source |
+
+Example call:
+
+```json
+{
+  "job_title": "Backend Engineer",
+  "company": "Acme",
+  "job_description": "We are looking for a backend engineer who knows Python, PostgreSQL and Docker..."
+}
+```
+
+Good to know:
+
+- **Read the changes before you apply.** An AI reworded the text.
+- **Your profile and the job description go to Google's Gemini,** the same as on the website. Gemini's free tier may
+  use them to improve Google's products.
+- Limits: 8 AI requests per hour, 50 saved jobs, and the last 10 versions for each job.
+- The same job description is reused, not saved twice. Existing files are never replaced.
 
 ### `list_resume_versions`
 
@@ -164,7 +207,7 @@ Example call:
 ## Slow first calls
 
 The apps run on free servers that sleep after 15 quiet minutes and take about 35 seconds to wake. The server waits
-for them. Many MCP clients give up on a call after 60 seconds, so if the result is not ready within 50, the
+for them. Tailoring also takes a while. Many MCP clients give up on a call after 60 seconds, so if the result is not ready within 50, the
 assistant is told to call again. The work goes on in the meantime, and the second call collects the result.
 
 ## Settings
@@ -175,6 +218,7 @@ All optional. Copy [.env.example](.env.example) to `.env` to change one, then re
 | --- | --- |
 | `GITHUB_REVIEW_URL` | `https://deleteyourgithub.pages.dev` |
 | `JOBVIOUSLY_URL` | `https://jobviously-do4z.onrender.com` |
+| `RESUME_FOLDER` | `~/Downloads`. Must be a full path or start with `~/` |
 | `JOBVIOUSLY_SESSION_ID` | none. `npm run setup` fills it in. **Secret** |
 
 ## Development

@@ -21,6 +21,8 @@ export async function connect(deps: Partial<ServerDeps>): Promise<Client> {
     }),
     pendingReviews: new PendingCalls(),
     jobviouslyClient: undefined,
+    pendingTailoring: new PendingCalls(),
+    resumeFolder: '/nowhere',
     pendingVersions: new PendingCalls(),
     ...deps,
   }

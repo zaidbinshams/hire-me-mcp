@@ -22,6 +22,7 @@ test.each(['legacy', 'auto'] as const)('a %s client can connect over stdio', asy
   const { tools } = await client.listTools()
   expect(tools.map((tool) => tool.name)).toEqual([
     'review_github_profile',
+    'tailor_resume',
     'list_resume_versions',
     'get_resume_version',
   ])
