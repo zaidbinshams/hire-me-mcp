@@ -233,8 +233,12 @@ Example call:
 
 ## Hosted version
 
-The same tools over HTTP, so people can use them without installing anything. To put it online for free, see
-[docs/deploy.md](docs/deploy.md). To try it on your own computer:
+The same tools over HTTP, so people can use them without installing anything.
+
+> **Live:** `https://hire-me-mcp.onrender.com/mcp`. You need a key, because everyone shares a small free allowance.
+> After a quiet period, open [its health page](https://hire-me-mcp.onrender.com/health) first to wake it up.
+
+To put your own copy online for free, see [docs/deploy.md](docs/deploy.md). To try it on your own computer:
 
 ```bash
 npm run start:http
@@ -259,7 +263,7 @@ This one does not save or log it.
 In Claude Code, with your own values:
 
 ```bash
-claude mcp add --transport http hire-me-hosted http://localhost:3000/mcp --header "Authorization: Bearer YOUR_KEY" --header "X-Jobviously-Session: YOUR_CODE"
+claude mcp add --transport http hire-me-hosted https://hire-me-mcp.onrender.com/mcp --header "Authorization: Bearer YOUR_KEY" --header "X-Jobviously-Session: YOUR_CODE"
 ```
 
 What is different from the local version:
